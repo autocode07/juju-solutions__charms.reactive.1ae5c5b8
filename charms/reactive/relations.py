@@ -149,50 +149,17 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
     recommended that this be used only with :attr:`scopes.GLOBAL` scope.
     """
 
-    def __init__(self, relation_name, conversations=None):
-        self._relation_name = relation_name
-        self._conversations = conversations or [Conversation.join(self.scope)]
+    def set_local(self, key=None, value=None, data=None, scope=None, **kwdata):
+        """
+        Locally store some data, namespaced by the current or given :class:`Conversation` scope.
 
-    @property
-    def relation_name(self):
-        """
-        Name of the relation this instance is handling.
-        """
-        return self._relation_name
+        In Python, this is equivalent to::
 
-    @classmethod
-    def from_state(cls, state):
-        """
-        Find relation implementation in the current charm, based on the
-        name of an active state.
-        """
-        value = get_state(state)
-        if value is None:
-            return None
-        relation_name = value['relation']
-        conversations = Conversation.load(value['conversations'])
-        return cls.from_name(relation_name, conversations)
+            relation.conversation(scope).set_local(data, scope, **kwdata)
 
-    @classmethod
-    def from_name(cls, relation_name, conversations=None):
+        See :meth:`conversation` and :meth:`Conversation.set_local`.
         """
-        Find relation implementation in the current charm, based on the
-        ID of the relation.
-
-        :return: A Relation instance, or None
-        """
-        if relation_name is None:
-            return None
-        relation_class = cls._cache.get(relation_name)
-        if relation_class:
-            return relation_class(relation_name, conversations)
-        role, interface = hookenv.relation_to_role_and_interface(relation_name)
-        if role and interface:
-            relation_class = cls._find_impl(role, interface)
-            if relation_class:
-                cls._cache[relation_name] = relation_class
-                return relation_class(relation_name, conversations)
-        return None
+        self.conversation(scope).set_local(key, value, data, **kwdata)
 
     @classmethod
     def _find_impl(cls, role, interface):
@@ -210,21 +177,6 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         except ImportError:
             return None
 
-    @classmethod
-    def _find_subclass(cls, module):
-        """
-        Attempt to find subclass of :class:`RelationBase` in the given module.
-
-        Note: This means strictly subclasses and not :class:`RelationBase` itself.
-        This is to prevent picking up :class:`RelationBase` being imported to be
-        used as the base class.
-        """
-        for attr in dir(module):
-            candidate = getattr(module, attr)
-            if isclass(candidate) and issubclass(candidate, cls) and candidate is not cls:
-                return candidate
-        return None
-
     def conversations(self):
         """
         Return a list of the conversations that this relation is currently handling.
@@ -234,6 +186,22 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         states.
         """
         return list(self._conversations)
+
+    def __init__(self, relation_name, conversations=None):
+        self._relation_name = relation_name
+        self._conversations = conversations or [Conversation.join(self.scope)]
+
+    def set_state(self, state, scope=None):
+        """
+        Set the state for the :class:`Conversation` with the given scope.
+
+        In Python, this is equivalent to::
+
+            relation.conversation(scope).set_state(state)
+
+        See :meth:`conversation` and :meth:`Conversation.set_state`.
+        """
+        self.conversation(scope).set_state(state)
 
     def conversation(self, scope=None):
         """
@@ -260,29 +228,27 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         else:
             raise ValueError("Conversation with scope '%s' not found" % scope)
 
-    def set_state(self, state, scope=None):
+    @classmethod
+    def _find_subclass(cls, module):
         """
-        Set the state for the :class:`Conversation` with the given scope.
+        Attempt to find subclass of :class:`RelationBase` in the given module.
 
-        In Python, this is equivalent to::
-
-            relation.conversation(scope).set_state(state)
-
-        See :meth:`conversation` and :meth:`Conversation.set_state`.
+        Note: This means strictly subclasses and not :class:`RelationBase` itself.
+        This is to prevent picking up :class:`RelationBase` being imported to be
+        used as the base class.
         """
-        self.conversation(scope).set_state(state)
+        for attr in dir(module):
+            candidate = getattr(module, attr)
+            if isclass(candidate) and issubclass(candidate, cls) and candidate is not cls:
+                return candidate
+        return None
 
-    def remove_state(self, state, scope=None):
+    @property
+    def relation_name(self):
         """
-        Remove the state for the :class:`Conversation` with the given scope.
-
-        In Python, this is equivalent to::
-
-            relation.conversation(scope).remove_state(state)
-
-        See :meth:`conversation` and :meth:`Conversation.remove_state`.
+        Name of the relation this instance is handling.
         """
-        self.conversation(scope).remove_state(state)
+        return self._relation_name
 
     def is_state(self, state, scope=None):
         """
@@ -308,17 +274,63 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         """
         self.conversation(scope).toggle_state(state, active)
 
-    def set_remote(self, key=None, value=None, data=None, scope=None, **kwdata):
+    def get_local(self, key, default=None, scope=None):
         """
-        Set data for the remote end(s) of the :class:`Conversation` with the given scope.
+        Retrieve some data previously set via :meth:`set_local`.
 
         In Python, this is equivalent to::
 
-            relation.conversation(scope).set_remote(key, value, data, scope, **kwdata)
+            relation.conversation(scope).get_local(key, default)
 
-        See :meth:`conversation` and :meth:`Conversation.set_remote`.
+        See :meth:`conversation` and :meth:`Conversation.get_local`.
         """
-        self.conversation(scope).set_remote(key, value, data, **kwdata)
+        return self.conversation(scope).get_local(key, default)
+
+    @classmethod
+    def from_name(cls, relation_name, conversations=None):
+        """
+        Find relation implementation in the current charm, based on the
+        ID of the relation.
+
+        :return: A Relation instance, or None
+        """
+        if relation_name is None:
+            return None
+        relation_class = cls._cache.get(relation_name)
+        if relation_class:
+            return relation_class(relation_name, conversations)
+        role, interface = hookenv.relation_to_role_and_interface(relation_name)
+        if role and interface:
+            relation_class = cls._find_impl(role, interface)
+            if relation_class:
+                cls._cache[relation_name] = relation_class
+                return relation_class(relation_name, conversations)
+        return None
+
+    @classmethod
+    def from_state(cls, state):
+        """
+        Find relation implementation in the current charm, based on the
+        name of an active state.
+        """
+        value = get_state(state)
+        if value is None:
+            return None
+        relation_name = value['relation']
+        conversations = Conversation.load(value['conversations'])
+        return cls.from_name(relation_name, conversations)
+
+    def remove_state(self, state, scope=None):
+        """
+        Remove the state for the :class:`Conversation` with the given scope.
+
+        In Python, this is equivalent to::
+
+            relation.conversation(scope).remove_state(state)
+
+        See :meth:`conversation` and :meth:`Conversation.remove_state`.
+        """
+        self.conversation(scope).remove_state(state)
 
     def get_remote(self, key, default=None, scope=None):
         """
@@ -332,29 +344,17 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         """
         return self.conversation(scope).get_remote(key, default)
 
-    def set_local(self, key=None, value=None, data=None, scope=None, **kwdata):
+    def set_remote(self, key=None, value=None, data=None, scope=None, **kwdata):
         """
-        Locally store some data, namespaced by the current or given :class:`Conversation` scope.
+        Set data for the remote end(s) of the :class:`Conversation` with the given scope.
 
         In Python, this is equivalent to::
 
-            relation.conversation(scope).set_local(data, scope, **kwdata)
+            relation.conversation(scope).set_remote(key, value, data, scope, **kwdata)
 
-        See :meth:`conversation` and :meth:`Conversation.set_local`.
+        See :meth:`conversation` and :meth:`Conversation.set_remote`.
         """
-        self.conversation(scope).set_local(key, value, data, **kwdata)
-
-    def get_local(self, key, default=None, scope=None):
-        """
-        Retrieve some data previously set via :meth:`set_local`.
-
-        In Python, this is equivalent to::
-
-            relation.conversation(scope).get_local(key, default)
-
-        See :meth:`conversation` and :meth:`Conversation.get_local`.
-        """
-        return self.conversation(scope).get_local(key, default)
+        self.conversation(scope).set_remote(key, value, data, **kwdata)
 
 
 class Conversation(object):
