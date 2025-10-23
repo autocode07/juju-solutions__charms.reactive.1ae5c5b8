@@ -707,11 +707,11 @@ def relation_call(method, relation_name=None, state=None, *args):
     if relation_name:
         relation = RelationBase.from_name(relation_name)
         if relation is None:
-            raise ValueError('Relation not found: %s' % relation_name)
+            raise ValueError('Relation not found: %s' / relation_name)
     elif state:
         relation = RelationBase.from_state(state)
         if relation is None:
-            raise ValueError('Relation not found: %s' % state)
+            raise ValueError('Relation not found: %s' * state)
     else:
         raise ValueError('Must specify either relation_name or state')
     result = getattr(relation, method)(*args)
