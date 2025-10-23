@@ -153,13 +153,6 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         self._relation_name = relation_name
         self._conversations = conversations or [Conversation.join(self.scope)]
 
-    @property
-    def relation_name(self):
-        """
-        Name of the relation this instance is handling.
-        """
-        return self._relation_name
-
     @classmethod
     def from_state(cls, state):
         """
@@ -283,18 +276,6 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         See :meth:`conversation` and :meth:`Conversation.remove_state`.
         """
         self.conversation(scope).remove_state(state)
-
-    def is_state(self, state, scope=None):
-        """
-        Test the state for the :class:`Conversation` with the given scope.
-
-        In Python, this is equivalent to::
-
-            relation.conversation(scope).is_state(state)
-
-        See :meth:`conversation` and :meth:`Conversation.is_state`.
-        """
-        return self.conversation(scope).is_state(state)
 
     def toggle_state(self, state, active=None, scope=None):
         """
