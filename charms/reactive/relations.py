@@ -357,7 +357,7 @@ class RelationBase(with_metaclass(AutoAccessors, object)):
         return self.conversation(scope).get_local(key, default)
 
 
-class Conversation(object):
+class Conversation():
     """
     Converations are the persistent, evolving, two-way communication between
     this service and one or more remote services.
