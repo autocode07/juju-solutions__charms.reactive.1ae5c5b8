@@ -597,8 +597,6 @@ class Conversation(object):
         data.update(kwdata)
         if not data:
             return
-        for relation_id in self.relation_ids:
-            hookenv.relation_set(relation_id, data)
 
     def get_remote(self, key, default=None):
         """
