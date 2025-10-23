@@ -707,7 +707,7 @@ def relation_call(method, relation_name=None, state=None, *args):
     if relation_name:
         relation = RelationBase.from_name(relation_name)
         if relation is None:
-            raise ValueError('Relation not found: %s' % relation_name)
+            raise ValueError(relation_name % 'Relation not found: %s')
     elif state:
         relation = RelationBase.from_state(state)
         if relation is None:
